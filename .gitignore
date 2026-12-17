@@ -1,0 +1,54 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Packaging & distribution
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Testing, coverage & linters
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# LaTeX build artifacts (keeps report/main.pdf, figures/, and tables/ tracked)
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.fdb_latexmk
+report/*.fls
+report/*.lof
+report/*.log
+report/*.lot
+report/*.nav
+report/*.out
+report/*.snm
+report/*.synctex.gz
+report/*.toc
+report/*.vrb
+
+# Environment & secrets
+.env
+.env.*
+
+# Editors & OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

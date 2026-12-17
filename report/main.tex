@@ -1,0 +1,84 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=teal!75!black,citecolor=blue!65!black,urlcolor=teal!75!black,plainpages=false,pdfpagelabels]{hyperref}
+
+\definecolor{accent}{HTML}{0F766E}
+\definecolor{slate}{HTML}{334155}
+\definecolor{codebg}{HTML}{F8FAFC}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{slate!25},
+  breaklines=true,
+  columns=fullflexible
+}
+
+\setlength{\parskip}{0.38em}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% -------------------- Clean Title Page (Strictly Requested Metadata) --------------------
+\begin{titlepage}
+  \centering
+  \vspace*{2.2cm}
+
+  {\large\bfseries\color{accent} SWE-409 Introduction to Cryptology --- Project (Topic 14)\par}
+  \vspace{0.9cm}
+
+  \rule{\linewidth}{1.4pt}\\[0.55cm]
+  {\huge\bfseries Random Number Generation and Randomness Testing\par}
+  \vspace{0.35cm}
+  {\large\color{slate} Design, Pure-Python Implementation, NIST SP 800-22 / SP 800-90B Evaluation, and Cryptographic Failure Analysis with \textit{EntropyLab}\par}
+  \rule{\linewidth}{1.4pt}
+
+  \vspace{2.2cm}
+  {\large\bfseries Group 9\par}
+  \vspace{0.5cm}
+  \begin{tabular}{@{}l@{\qquad}l@{}}
+    \textbf{Mert \c{C}elebi} & \texttt{B221202024} \\[0.25em]
+    \textbf{Murat Ali Alkan} & \texttt{B221202003} \\
+  \end{tabular}
+
+  \vfill
+  {\small\color{slate} Technical Project Report \quad$\cdot$\quad Pure-Python Reference Suite (\texttt{EntropyLab v1.0})\par}
+  \vspace{1.0cm}
+\end{titlepage}
+
+\pagenumbering{roman}
+\begin{abstract}
+The security of symmetric keys, elliptic-curve signing nonces, and initialization vectors (IVs) relies fundamentally on the unpredictability of the random bit generators that produce them. This report presents \textbf{EntropyLab}, an original, 100\% pure-Python cryptographic randomness engineering and evaluation suite developed to study true random number generators (TRNGs), cryptographically secure pseudo-random number generators (CSPRNGs), non-cryptographic PRNGs, and rigorous statistical testing under \textbf{NIST SP 800-22 Rev.~1a} and \textbf{NIST SP 800-90B}. We implement twelve generators across four architectural families---including a three-stage physical CPU timing-jitter TRNG pipeline (Raw $\rightarrow$ Von Neumann $\rightarrow$ SHA-256 conditioned), all three NIST SP 800-90A Rev.~1 DRBGs (\texttt{Hash\_DRBG}, \texttt{HMAC\_DRBG}, \texttt{CTR\_DRBG}), RFC~8439 \texttt{ChaCha20}, the Linux hardware-seeded OS CSPRNG, Mersenne Twister (MT19937), XorShift32, IBM RANDU, and a calibrated $p=0.51$ biased control---alongside from-scratch implementations of all 15 NIST SP 800-22 Rev.~1a statistical tests (188 sub-tests) validated against NIST's published worked examples. Across a full two-level experimental study totaling \textbf{1.258 billion bits} ($m=100$ independent streams of $n=2^{20}$ bits per generator at $\alpha=0.01$), we show that (i)~unconditioned physical CPU timing jitter fails statistical testing due to raw bias and correlation, whereas SHA-256 conditioning restores full 15/15 compliance; (ii)~all five CSPRNGs achieve full compliance across pass proportion and $P_T$ uniformity; (iii)~IBM RANDU, XorShift32, and the biased control exhibit diagnostic structural failures; and (iv)~Mersenne Twister passes the entire statistical battery yet collapses catastrophically under 624-output state cloning, experimentally proving that statistical randomness is a necessary but strictly insufficient condition for cryptographic security. Finally, live attacks against NIST P-256 ECDSA, AES-256-CTR, and AES-256-GCM (including Joux's $\mathrm{GF}(2^{128})$ Forbidden Attack with verified tag forgery) confirm how weak randomness directly compromises real-world cryptographic primitives.
+\end{abstract}
+
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\input{sections/01_introduction}
+\input{sections/02_theory}
+\input{sections/03_architecture}
+\input{sections/04_methodology}
+\input{sections/05_results}
+\input{sections/06_conclusion}
+
+\clearpage
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

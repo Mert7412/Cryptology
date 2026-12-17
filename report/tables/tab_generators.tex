@@ -1,0 +1,25 @@
+\begin{table}[htbp]
+\centering
+\caption{Generator Taxonomy, Throughput, NIST SP 800-90B Diagnostics (1 Mebibit), and NIST SP 800-22 Summary.}
+\label{tab:generators}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrcc@{}}
+\toprule
+\textbf{Generator} & \textbf{Category} & \textbf{MB/s} & \textbf{$H_1$ (B)} & \textbf{$H_\infty$ (B)} & \textbf{$P(1)$} & \textbf{RCT/APT} & \textbf{NIST} \\
+\midrule
+Jitter TRNG (Raw) & TRNG & 0.14 & 3.257 & 0.97 & 0.9035 & F/F & 1/15 \\
+Jitter TRNG (Von Neumann) & TRNG & 0.01 & 7.893 & 6.62 & 0.5073 & P/P & 2/15 \\
+Jitter TRNG (SHA-256) & TRNG & 0.07 & 7.998 & 7.66 & 0.4999 & P/P & 15/15 \\
+OS CSPRNG (urandom) & CSPRNG & 264.09 & 7.999 & 7.69 & 0.5012 & P/P & 15/15 \\
+Hash\_DRBG (SHA-256) & CSPRNG & 18.27 & 7.999 & 7.70 & 0.5003 & P/P & 15/15 \\
+HMAC\_DRBG (SHA-256) & CSPRNG & 8.14 & 7.999 & 7.71 & 0.5002 & P/P & 15/15 \\
+CTR\_DRBG (AES-256) & CSPRNG & 469.63 & 7.998 & 7.70 & 0.4998 & P/P & 15/15 \\
+ChaCha20 CSPRNG & CSPRNG & 0.24 & 7.999 & 7.65 & 0.5003 & P/P & 15/15 \\
+Mersenne Twister & Non-Crypto PRNG & 1.64 & 7.999 & 7.62 & 0.4998 & P/P & 15/15 \\
+XorShift32 & Non-Crypto PRNG & 3.59 & 7.999 & 7.67 & 0.4994 & P/P & 14/15 \\
+IBM RANDU (LCG) & Flawed / Control & 4.04 & 7.792 & 6.84 & 0.4999 & P/P & 4/15 \\
+Biased Control (p=0.51) & Flawed / Control & 0.51 & 7.996 & 7.59 & 0.5098 & P/P & 4/15 \\
+\bottomrule
+\end{tabular}
+\end{table}

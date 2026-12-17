@@ -1,0 +1,83 @@
+\section{Experimental Results and Comparative Analysis}
+\label{sec:results}
+
+\subsection{Throughput, NIST SP 800-90B Health, and Min-Entropy Overview}
+Table~\ref{tab:generators} and Figure~\ref{fig:throughput_entropy} summarize generation throughput, NIST SP 800-90B continuous health tests (RCT/APT), byte Shannon entropy $H_1$, Most Common Value (MCV) min-entropy $H_\infty$, empirical bit balance $P(1)$, and overall NIST SP 800-22 compliance across all twelve generators.
+
+\input{tables/tab_generators}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_throughput_entropy.pdf}
+  \caption{Generation throughput (MB/s, logarithmic scale) contrasted against byte Shannon entropy ($H_1$) and NIST SP 800-90B MCV min-entropy ($H_\infty$) on 1-Mebibit samples.}
+  \label{fig:throughput_entropy}
+\end{figure}
+
+Three quantitative engineering insights emerge immediately:
+\begin{itemize}
+  \item \textbf{Throughput Span Across Four Orders of Magnitude}: Hardware-accelerated AES-256 \texttt{CTR\_DRBG} (469.63\,MB/s) and the kernel \texttt{os.urandom} ChaCha20 CRNG (264.09\,MB/s) outperform pure-Python \texttt{ChaCha20} (0.24\,MB/s) and physical CPU jitter harvesting (0.01--0.14\,MB/s) by three to four orders of magnitude. Even hash-based DRBGs (\texttt{Hash\_DRBG} at 18.27\,MB/s and \texttt{HMAC\_DRBG} at 8.14\,MB/s) run faster than pure-Python non-cryptographic PRNGs (\texttt{MT19937} at 1.64\,MB/s) because Python's \texttt{hashlib} executes SHA-256 in native OpenSSL/C while pure-Python PRNGs execute per-word loops in the bytecode interpreter.
+  \item \textbf{SP 800-90B Min-Entropy Separation}: All five CSPRNGs, the SHA-256 conditioned TRNG, MT19937, and XorShift32 cluster tightly near the finite-sample ideal for $N = 131{,}072$ bytes ($H_1 \approx 7.999$\,b/B, MCV $H_\infty \approx 7.62\text{--}7.71$\,b/B, passing both RCT and APT). By contrast, raw CPU jitter collapses to $H_1 = 3.257$\,b/B and $H_\infty = 0.97$\,b/B (failing both RCT and APT), IBM RANDU drops to $H_1 = 7.792$\,b/B and $H_\infty = 6.84$\,b/B, and the $p=0.51$ biased control loses binary min-entropy ($H_{\infty,\text{bit}} = 0.9684$ vs.\ $\approx 0.996$ for uniform sources).
+  \item \textbf{Practical Hybrid Architecture}: Because physical TRNGs are inherently bandwidth-limited (0.07\,MB/s after SHA-256 conditioning), production cryptographic systems combine a conditioned TRNG strictly for seeding and periodic reseeding with a high-throughput CSPRNG (\texttt{os.urandom}, \texttt{CTR\_DRBG}, or \texttt{Hash\_DRBG}) for bulk keystream generation.
+\end{itemize}
+
+\subsection{Full NIST SP 800-22 Rev.~1a Two-Level Results}
+Figure~\ref{fig:nist_heatmap} and Table~\ref{tab:nist_matrix} present the complete two-level NIST SP 800-22 Rev.~1a results across all $12 \times 15 = 180$ generator--test cells ($100 \times 2^{20}$ bits per generator, $\alpha = 0.01$, NIST STS~2.1.2 integer threshold $\lfloor 100 \times 0.96015 \rfloor = 96\%$ and uniformity threshold $P_T \ge 0.0001$). Figure~\ref{fig:pvalue_dist} illustrates the underlying 10-bin $P$-value uniformity distributions for four contrasting generators.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_nist_heatmap.pdf}
+  \caption{Complete 12-generator $\times$ 15-test NIST SP 800-22 Rev.~1a pass-proportion and $P_T$ uniformity matrix ($1.258$\,Gbits evaluated).}
+  \label{fig:nist_heatmap}
+\end{figure}
+
+\input{tables/tab_nist_matrix}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_pvalue_distributions.pdf}
+  \caption{Representative NIST SP 800-22 §4.2.2 decile $P$-value uniformity histograms comparing \texttt{Hash\_DRBG} (uniform, $P_T = 0.9114$) against Von Neumann jitter (Spectral), XorShift32 (Matrix Rank), and IBM RANDU (Block Frequency).}
+  \label{fig:pvalue_dist}
+\end{figure}
+
+Every category exhibits a distinct, theoretically explicable signature:
+\begin{enumerate}
+  \item \textbf{All Five CSPRNGs Achieve Full 15/15 Compliance}: \texttt{csprng\_os}, \texttt{csprng\_hash\_drbg}, \texttt{csprng\_hmac\_drbg}, \texttt{csprng\_ctr\_drbg}, and \texttt{csprng\_chacha20} pass all 15 NIST test families across both passing proportion ($\ge 96\%$) and $P_T$ uniformity ($\ge 0.0001$). Notably, exact 96/100 boundary outcomes occurred naturally on four out of $5 \times 15 = 75$ CSPRNG test cells---consistent with the expected binomial tail $P(\mathrm{Bin}(100, 0.99) \le 96) \approx 1.8\%$ and confirming why multi-sequence testing with exact STS integer cutoffs is essential.
+  \item \textbf{XorShift32 Exposes Surgical $\mathrm{GF}(2)$-Linearity Failure (14/15)}: \texttt{prng\_xorshift32} passes 14 of 15 NIST tests, yet fails \textbf{Binary Matrix Rank at 0/100 (0\%, $P_T = 0.0000$)}. Because XorShift32 evolves a 32-bit state via a single invertible $\mathrm{GF}(2)$ linear transformation $x_{k+1} = T x_k$, stacking 32 consecutive 32-bit words into a $32 \times 32$ binary matrix produces a deterministic Krylov-like linear structure whose rank distribution deviates wildly from random $\mathrm{GF}(2)$ matrices ($p_{32}=0.2888, p_{31}=0.5776, p_{\le 30}=0.1336$).
+  \item \textbf{IBM RANDU Collapses Broadly (4/15) with Exact Number-Theoretic Structure}: \texttt{prng\_lcg\_randu} fails 11 of 15 tests (0\% on Spectral, Overlapping Template, Maurer's Universal, and Approximate Entropy; 2\% on Longest Run; 9\% on Block Frequency). Remarkably, it passes \textbf{exactly 50\% (50/100)} of streams on Monobit, Runs, and Cumulative Sums. Direct per-bit analysis reveals the exact algebraic cause: because $65539 \equiv 3 \pmod{8}$, multiplication partitions odd residues $\mathbb{Z}_8^\times$ into two disjoint 2-cycles: $\{1, 3\}$ (fixing bit~2 permanently to \texttt{0}, which cancels bit~0 fixed to \texttt{1} and yields balanced global mean $P(1) \approx 0.500$) and $\{5, 7\}$ (fixing both bit~0 and bit~2 permanently to \texttt{1}, creating an $+8.33\%$ bias that fails Monobit, Runs, and Cusum on every stream in that orbit).
+  \item \textbf{Calibrated Biased Control Validates Detector Sensitivity (4/15)}: Perturbing an ideal \texttt{os.urandom} stream by just $+1\%$ ($P(1) = 0.51$) causes complete failure on Monobit (0\%), Runs (0\%), Approximate Entropy (0\%), Cumulative Sums (0\%), Random Excursions and Variant (0 applicable streams because drift pushes the random walk away from zero before reaching 500 cycles), Overlapping Template (8\%), and Block Frequency (24\%).
+\end{enumerate}
+
+\subsection{TRNG Ablation Study: Raw vs.\ Von Neumann vs.\ SHA-256 Conditioning}
+Figure~\ref{fig:jitter_ablation} and Figure~\ref{fig:bitmaps_autocorr} detail Protocol~4's physical CPU timing-jitter experiment. Across 20,000 raw timing probes on the AMD Ryzen~7 5700U, execution deltas ranged from 390\,ns to 62,398\,ns (median 501\,ns across 98 distinct bins), heavily quantized in 10\,ns TSC steps ending predominantly in odd nanosecond values (\texttt{501\,ns}: 12,000 samples; \texttt{491\,ns}: 3,756 samples).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_jitter_ablation.pdf}
+  \caption{Three-stage CPU timing-jitter TRNG ablation: NIST SP 800-22 passed tests, SP 800-90B MCV byte min-entropy, and bit bias $|P(1)-0.5|$.}
+  \label{fig:jitter_ablation}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_bitmaps_autocorr.pdf}
+  \caption{Top: $64\times 64$ monochrome bitstream visualizations (dark = 1, light = 0). Bottom: Lag-$k$ bit autocorrelation $r_k$ ($k = 1 \dots 32$) illustrating raw jitter persistence and RANDU's 24-bit periodic spikes.}
+  \label{fig:bitmaps_autocorr}
+\end{figure}
+
+The three stages demonstrate why NIST SP 800-90B mandates cryptographic conditioning rather than simple statistical debiasing:
+\begin{itemize}
+  \item \textbf{Stage 1 --- Raw Jitter (\texttt{trng\_jitter\_raw}, 1/15 NIST Pass)}: Exhibits severe bit bias ($P(1) = 0.9035$, bias $40.35\%$) and strong positive serial correlation ($r_1 = +0.6581$, visible as dark horizontal streaks in Figure~\ref{fig:bitmaps_autocorr}). Both RCT and APT health tests fail, and MCV min-entropy drops to $0.97$\,b/B.
+  \item \textbf{Stage 2 --- Von Neumann Debiased (\texttt{trng\_jitter\_vn}, 2/15 NIST Pass)}: Von Neumann pair extraction slashes first-order bias by $55\times$ (from $40.35\%$ down to $0.73\%$) and raises MCV min-entropy to $6.62$\,b/B (passing RCT and APT), at a $14\times$ throughput penalty (0.01\,MB/s). Crucially, however, because Von Neumann's proof assumes strictly \emph{i.i.d.}\ input bits~\cite{vonneumann1951}, the strong temporal correlation of real CPU cache timing leaves residual lag-1 autocorrelation $r_1 = +0.1070$ and causes 13 of 15 NIST tests to fail (e.g., Spectral 36\%, Block Frequency 7\%, Runs 0\%).
+  \item \textbf{Stage 3 --- SHA-256 Conditioned (\texttt{trng\_jitter\_cond}, 15/15 NIST Pass)}: Compressing 512 raw jitter bits into 256 output bits through SHA-256 (0.07\,MB/s---$7\times$ faster than Von Neumann) eliminates both bias ($P(1) = 0.49987$, bias $0.01\%$) and autocorrelation ($r_1 = -0.00123$), raises MCV min-entropy to $7.66$\,b/B, and achieves \textbf{15/15 full NIST SP 800-22 compliance} with visually uniform white noise in Figure~\ref{fig:bitmaps_autocorr}. Note that conditioning cannot create entropy from deterministic inputs: our raw timing source carries positive physical min-entropy ($H_{\infty,\text{bit}} \approx 0.145$\,b/bit, or $\sim 74$\,bits per 512-bit SHA-256 input block; for 256-bit full-entropy security margins in production, an 8:1 or 16:1 compression ratio per SP 800-90B §3.1.5 is recommended).
+\end{itemize}
+
+\subsection{The MT19937 Paradox and Live Cryptographic Failure Demonstrations}
+Table~\ref{tab:crypto_demos} reports the verified outcomes of Protocol~5's three live attacks, all completing in milliseconds in pure Python.
+
+\input{tables/tab_crypto_demos}
+
+\begin{enumerate}
+  \item \textbf{MT19937 Statistical-vs.-Cryptographic Paradox (5.46\,ms)}: In Table~\ref{tab:nist_matrix}, \texttt{prng\_mt19937} passes \textbf{15/15} NIST SP 800-22 tests with $H_1 = 7.999$\,b/B, $H_\infty = 7.62$\,b/B, and uniform $P$-values ($P_T > 0.15$ across all families). Yet by inverting MT19937's four tempering operations across 624 observed 32-bit outputs, \texttt{mt19937\_state\_attack.py} cloned the entire 19,968-bit state in \textbf{5.46\,ms} and predicted both the subsequent 256-bit AES key (\texttt{27907c0a...22edda}) and 96-bit IV (\texttt{b9969bf9...0acb6a}) with \textbf{100\% exactness}. This experimentally confirms a cornerstone rule of cryptology: \emph{statistical randomness suites detect structural flaws in weak generators, but passing them provides zero guarantee of cryptographic unpredictability}.
+  \item \textbf{ECDSA (NIST P-256) Nonce Reuse and Weak-PRNG Key Recovery (123.55\,ms)}: Signing two distinct messages with the same nonce $k$ yielded identical signature coordinates $r_1 = r_2 = \texttt{85c44ada...dced4}$, enabling instant algebraic recovery of both $k$ and the exact 256-bit P-256 private key $d = \texttt{3994841e...622366}$. Furthermore, when a single signature derived its nonce from IBM RANDU after one observed public 31-bit output, state prediction recovered the identical 256-bit private key $d$ from that single signature. Switching to RFC~6979-style HMAC-SHA-256 deterministic nonces eliminated nonce reuse completely while maintaining valid P-256 signatures.
+  \item \textbf{AES-256-CTR \& AES-256-GCM IV/Nonce Reuse and Live Tag Forgery (22.90\,ms)}: Reusing a 128-bit IV in AES-256-CTR cancelled the keystream directly ($C_1 \oplus C_2 = P_1 \oplus P_2$), recovering the full secret wire-transfer plaintext (\texttt{AMT=87500.00;NOTE=PAYRL}) without knowledge of the 256-bit key. Under AES-256-GCM with a reused 96-bit nonce, solving $(T_1 \oplus T_2)(C_1 \oplus C_2)^{-1} = H^2$ and taking the Frobenius square root $H = (H^2)^{2^{127}}$ in $\mathrm{GF}(2^{128})$ extracted the exact 128-bit GHASH authentication key $H = \texttt{4b107fac51fb8f230c7b020a1f460c72}$ and forged a valid tag (\texttt{d16951bb0cc51bb864d19d616de73cd9}) for the attacker-chosen plaintext \texttt{AUTH:USER=ADMIN!}---accepted without error by \texttt{cryptography}'s real \texttt{AESGCM.decrypt()} implementation.
+\end{enumerate}

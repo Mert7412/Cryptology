@@ -1,0 +1,17 @@
+\begin{table}[htbp]
+\centering
+\caption{Summary of Live Cryptographic Randomness Failure Demonstrations.}
+\label{tab:crypto_demos}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+\textbf{Demonstration} & \textbf{Observed Leakage} & \textbf{Time (ms)} & \textbf{OK} & \textbf{Recovered Secret} \\
+\midrule
+ECDSA P-256 Nonce Attack & 2 reused-nonce / 1 LCG sig & 123.55 & \textbf{Yes} & Exact 256-bit P-256 key $d$ \\
+AES-CTR/GCM IV Reuse & 2 CTR/GCM ciphertexts & 22.90 & \textbf{Yes} & Plaintext $P_2$, GHASH $H$, forged tag \\
+MT19937 State Cloning & 624 32-bit outputs & 5.46 & \textbf{Yes} & 19,968-bit state, AES-256 key \& IV \\
+\bottomrule
+\end{tabular}}
+\end{table}

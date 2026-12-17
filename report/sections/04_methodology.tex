@@ -1,0 +1,41 @@
+\section{Experimental Methodology and Test Procedures}
+\label{sec:methodology}
+
+\subsection{Testbed Environment}
+All benchmarks, statistical evaluations, and attack demonstrations were executed locally in a single reproducible session (total wall-clock runtime: 906.7\,s $\approx 15.1$\,min) using Python~3.14.10 on an AMD Ryzen~7 5700U workstation (16 logical CPU cores, Linux~7.3.5 x86\_64). No third-party statistical libraries were invoked; every test statistic, figure, and table was produced directly by \texttt{EntropyLab} from the immutable dataset \texttt{results/experiment\_results.json} using deterministic base seed \texttt{20260409} for all seedable generators (with prime-stride per-stream seeding $s_i = s_0 + 1{,}000{,}003\,i$ to ensure independent streams across $i \in \{0, \dots, 99\}$).
+
+\subsection{Five-Protocol Evaluation Plan}
+To examine performance, entropy quality, statistical compliance, TRNG post-processing, and real-world cryptographic impact systematically, we executed five structured test procedures:
+
+\begin{enumerate}
+  \item \textbf{Protocol 1 --- Generation Throughput Benchmark}: Measures raw byte-generation throughput (MB/s) for each of the 12 generators (32\,KiB timed payload for physical TRNG stages and 512\,KiB for deterministic generators) to quantify the cost of cryptographic security and physical entropy harvesting.
+  \item \textbf{Protocol 2 --- NIST SP 800-90B Health and Min-Entropy Profiling}: Collects a uniform 128\,KiB ($1{,}048{,}576$-bit) sample per generator and computes byte Shannon entropy $H_1$, Most Common Value min-entropy $H_\infty$ (byte and binary), binary Collision and Markov min-entropy, byte uniformity $\chi^2$ ($\mathrm{df}=255$), continuous health tests (RCT and APT), and lag-$k$ bit autocorrelation ($k = 1 \dots 32$).
+  \item \textbf{Protocol 3 --- Full NIST SP 800-22 Rev.~1a Two-Level Battery}: Evaluates \textbf{$m = 100$ independent streams of $n = 2^{20} = 1{,}048{,}576$ bits} per generator across all 12 generators ($12 \times 100 \times 2^{20} = 1{,}258{,}291{,}200$ bits $\approx 1.258$\,Gbits total) at significance level $\alpha = 0.01$. Every test family is judged jointly on §4.2.1 passing proportion ($\ge 96.0\%$ for $m=100$) and §4.2.2 decile uniformity ($P_T \ge 0.0001$). For multi-sub-test families (Non-overlapping Template's 148 templates, Serial's 2 statistics, Cusum's 2 directions, and Random Excursions' 8/18 states), each sub-test is evaluated independently across all applicable streams ($m_{\text{app}}$).
+  \item \textbf{Protocol 4 --- Physical TRNG Conditioning Ablation}: Captures 20,000 raw nanosecond timing deltas from \texttt{time.perf\_counter\_ns()} and compares the three pipeline stages (Figure~\ref{fig:trng_pipeline}) side-by-side on bit bias $|P(1)-0.5|$, lag-1 autocorrelation, min-entropy, throughput, and NIST SP 800-22 pass rate.
+  \item \textbf{Protocol 5 --- Live Cryptographic Security Failure Demonstrations}: Executes three end-to-end attacks demonstrating exact secret recovery when weak randomness feeds cryptographic primitives:
+  \begin{itemize}
+    \item \emph{ECDSA (NIST P-256)}: Private key $d$ extraction from (a)~two signatures sharing nonce $k$ ($k = (z_1-z_2)(s_1-s_2)^{-1}\bmod n$, $d = r^{-1}(s_1 k - z_1)\bmod n$) and (b)~a single signature whose nonce is drawn from IBM RANDU, contrasted with RFC~6979-style HMAC-SHA-256 deterministic nonces~\cite{rfc6979}.
+    \item \emph{AES-256-CTR \& AES-256-GCM}: Plaintext recovery via keystream cancellation $C_1 \oplus C_2 = P_1 \oplus P_2$ under CTR IV reuse, plus Joux's Forbidden Attack~\cite{joux2006} recovering the exact GHASH key $H = ((T_1 \oplus T_2)(C_1 \oplus C_2)^{-1})^{2^{127}}$ in $\mathrm{GF}(2^{128})$ and forging a tag verified by \texttt{cryptography.AESGCM}.
+    \item \emph{MT19937 State Cloning}: Inverting the four MT19937 tempering masks across 624 consecutive 32-bit outputs to predict subsequent 256-bit AES keys and 96-bit IVs bit-for-bit.
+  \end{itemize}
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  stage/.style={draw=accent!80, thick, rounded corners=4pt, fill=codebg, align=center, inner sep=6pt, minimum width=2.85cm, minimum height=1.15cm},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, color=slate}
+]
+  \node[stage] (src) {\textbf{Physical Source}\\\texttt{perf\_counter\_ns()}\\ALU/Cache Jitter};
+  \node[stage, right=0.55cm of src] (raw) {\textbf{Stage 1: Raw}\\LSB of $\Delta t$\\(\texttt{trng\_jitter\_raw})};
+  \node[stage, right=0.55cm of raw] (vn) {\textbf{Stage 2: Debias}\\Von Neumann Pairs\\(\texttt{trng\_jitter\_vn})};
+  \node[stage, right=0.55cm of vn] (sha) {\textbf{Stage 3: Cond.}\\SHA-256 (2:1)\\(\texttt{trng\_jitter\_cond})};
+
+  \draw[arr] (src) -- (raw);
+  \draw[arr] (raw) -- (vn);
+  \draw[arr] (raw.south) -- ++(0,-0.45) -| node[below, pos=0.25, font=\scriptsize\color{slate}] {512 raw bits $\to$ 256 conditioned bits (SP 800-90B)} (sha.south);
+\end{tikzpicture}
+\caption{Three-stage pure-Python CPU timing-jitter TRNG conditioning pipeline evaluated in Protocol~4.}
+\label{fig:trng_pipeline}
+\end{figure}

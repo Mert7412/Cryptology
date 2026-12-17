@@ -1,0 +1,15 @@
+\section{Practical Recommendations and Conclusion}
+\label{sec:conclusion}
+
+\subsection{Engineering Guidelines for Cryptographic Randomness}
+Our theoretical analysis and 1.258-billion-bit empirical study translate directly into concrete security guidelines for developers and protocol engineers:
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}
+  \item \textbf{Default to OS CSPRNGs}: Use operating-system cryptographic APIs (\texttt{secrets} / \texttt{os.urandom} in Python, \texttt{getrandom()} on Linux, \texttt{BCryptGenRandom} on Windows) for all keys, salts, session tokens, and IVs. Never use general-purpose simulation PRNGs such as Python's \texttt{random} (MT19937), XorShift, or LCGs for any security-sensitive purpose.
+  \item \textbf{Condition Physical Entropy Properly with Continuous Health Checks}: Raw TRNG noise sources must always be paired with NIST SP 800-90B continuous health tests (RCT/APT) and a vetted cryptographic conditioner (e.g., SHA-256 / HMAC-SHA-256) sized according to the \emph{conservative min-entropy} $H_\infty$ of the raw noise---never relying on Von Neumann debiasing alone when physical samples exhibit serial correlation.
+  \item \textbf{Eliminate Single-Point Nonce Catastrophes}: For ECDSA signatures, prefer deterministic RFC~6979 nonces~\cite{rfc6979} (or hedged deterministic+TRNG nonces) so a degraded RNG cannot leak the signing key. For AEAD ciphers, pair 96-bit GCM nonces with strict monotonic counters and key rotation well below the $2^{32}$ birthday limit, or adopt nonce misuse-resistant constructions such as AES-GCM-SIV (RFC~8452)~\cite{rfc8452}.
+  \item \textbf{Use Statistical Testing as Diagnostics, Not a Security Proof}: Treat NIST SP 800-22 (evaluated via two-level proportion and $P_T$ uniformity across $m \ge 100$ sequences) and NIST SP 800-90B as regression and defect-detection tools for TRNG hardware and DRBG implementations, while deriving cryptographic security strictly from formal reductions and vetted primitives.
+\end{enumerate}
+
+\subsection{Conclusion}
+We designed, implemented, verified, and evaluated \textbf{EntropyLab}, a 100\% pure-Python application encompassing twelve random number generators, all 15 NIST SP 800-22 Rev.~1a statistical tests, NIST SP 800-90B continuous health and min-entropy diagnostics, three live cryptographic attack demonstrations, a Rich CLI, and an offline interactive Web Dashboard. Automated verification confirmed exact agreement with official NIST SP 800-22 worked examples, RFC~8439 ChaCha20 test vectors, and live attack outcomes across 39 tests. Our full 1.258-billion-bit experimental study quantitatively demonstrated the necessity of cryptographic conditioning for physical CPU timing-jitter TRNGs (1/15 Raw $\to$ 2/15 Von Neumann $\to$ 15/15 SHA-256 Conditioned), the structural failure modes of XorShift32 (0\% Binary Matrix Rank) and IBM RANDU (4/15 pass with exact mod-8 orbit splitting), and the fundamental separation between statistical indistinguishability and cryptographic security exemplified by Mersenne Twister (15/15 NIST pass yet full 19,968-bit state recovery in 5.46\,ms).

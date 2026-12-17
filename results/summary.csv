@@ -1,0 +1,13 @@
+generator_id,name,category,cryptographic,throughput_mb_s,ones_ratio,shannon_byte,mcv_min_entropy_byte,mcv_min_entropy_bit,markov_min_entropy_bit,rct_passed,apt_passed,nist_tests_passed,nist_tests_total
+trng_jitter_raw,CPU Timing Jitter (Raw),TRNG,False,0.1396,0.90354,3.25726,0.9696,0.1452,0.1434,False,False,1,15
+trng_jitter_vn,CPU Timing Jitter (Von Neumann),TRNG,False,0.0127,0.50725,7.89251,6.6191,0.9756,0.8379,True,True,2,15
+trng_jitter_cond,CPU Timing Jitter (SHA-256 Cond.),TRNG,True,0.0702,0.49987,7.99846,7.6573,0.9960,0.9982,True,True,15,15
+csprng_os,OS CSPRNG (os.urandom),CSPRNG,True,264.0857,0.50116,7.99863,7.6881,0.9930,0.9952,True,True,15,15
+csprng_hash_drbg,NIST Hash_DRBG (SHA-256),CSPRNG,True,18.2662,0.50029,7.99853,7.7001,0.9955,0.9964,True,True,15,15
+csprng_hmac_drbg,NIST HMAC_DRBG (SHA-256),CSPRNG,True,8.1365,0.50016,7.99871,7.7073,0.9959,0.9990,True,True,15,15
+csprng_ctr_drbg,NIST CTR_DRBG (AES-256),CSPRNG,True,469.6335,0.49978,7.99847,7.7025,0.9957,0.9990,True,True,15,15
+csprng_chacha20,ChaCha20 CSPRNG (RFC 8439),CSPRNG,True,0.2439,0.50029,7.99860,7.6527,0.9955,0.9980,True,True,15,15
+prng_mt19937,Mersenne Twister (MT19937),Non-Crypto PRNG,False,1.6384,0.49979,7.99856,7.6250,0.9958,0.9980,True,True,15,15
+prng_xorshift32,XorShift32 (Marsaglia),Non-Crypto PRNG,False,3.5917,0.49945,7.99860,7.6714,0.9948,0.9967,True,True,14,15
+prng_lcg_randu,IBM RANDU (Broken LCG),Flawed / Control,False,4.0410,0.49988,7.79187,6.8434,0.9960,0.9997,True,True,4,15
+synth_biased,Biased Control (p = 0.51),Flawed / Control,False,0.5068,0.50983,7.99638,7.5888,0.9684,0.9717,True,True,4,15

@@ -1,0 +1,22 @@
+\begin{table}[htbp]
+\centering
+\caption{Validation of EntropyLab Against Official NIST SP 800-22 Rev.~1a Worked Examples.}
+\label{tab:validation}
+\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+\textbf{NIST Test} & \textbf{Reference Vector} & \textbf{Reference $P$} & \textbf{EntropyLab $P$} & \textbf{$|\Delta P|$} \\
+\midrule
+Frequency (Monobit) & §2.1.8 ($\pi_{100}$) & 0.109599 & 0.109599 & 4.2e-07 \\
+Block Frequency ($M=10$) & §2.2.8 ($\pi_{100}$) & 0.706438 & 0.706438 & 4.5e-07 \\
+Runs & §2.3.8 ($\pi_{100}$) & 0.500798 & 0.500798 & 8.2e-08 \\
+Longest Run ($M=8$) & §2.4.8 ($128$-bit) & 0.180609 & 0.180609 & 3.2e-07 \\
+Spectral DFT (Exact) & §2.6.8 ($\pi_{100}$) & 0.646355 & 0.646355 & 2.0e-07 \\
+Serial ($m=3, P_1$) & §2.11.4 ($10$-bit) & 0.808792 & 0.808792 & 1.4e-07 \\
+Serial ($m=3, P_2$) & §2.11.4 ($10$-bit) & 0.670320 & 0.670320 & 4.6e-08 \\
+Approx. Entropy ($m=2$) & §2.12.8 ($\pi_{100}$) & 0.235301 & 0.235301 & 2.5e-07 \\
+Cusum (Forward) & §2.13.8 ($\pi_{100}$) & 0.219194 & 0.219194 & 6.5e-09 \\
+Cusum (Backward) & §2.13.8 ($\pi_{100}$) & 0.114866 & 0.114866 & 2.2e-07 \\
+\bottomrule
+\end{tabular}
+\end{table}

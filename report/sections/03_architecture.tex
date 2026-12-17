@@ -1,0 +1,74 @@
+\section{Application Architecture and Pure-Python Implementation}
+\label{sec:architecture}
+
+\subsection{Layered Software Engineering Architecture}
+\textbf{EntropyLab} is engineered as a 100\% pure-Python package (\texttt{entropylab/}) with zero external compilation steps and strict separation of concerns following SOLID principles:
+\begin{itemize}
+  \item \textbf{Immutable Data Contracts (\texttt{models.py})}: Frozen dataclasses (\texttt{GeneratorSpec}, \texttt{TestOutcome}, \texttt{MultiSequenceOutcome}, \texttt{EntropyDiagnostics}, \texttt{AttackReport}) decouple mathematical domain code from presentation layers.
+  \item \textbf{Open/Closed Generator Layer (\texttt{generators/})}: All 12 generators implement the abstract \texttt{RandomGenerator} contract and register into a central \texttt{GeneratorRegistry} factory (\texttt{registry.py}).
+  \item \textbf{Modular Statistical Engine (\texttt{stats/})}: Special functions (\texttt{special\_math.py}), bit-packed sequence utilities (\texttt{bitseq.py}), programmatic aperiodic template synthesis (\texttt{templates.py}), NIST SP 800-22 subpackages (\texttt{frequency\_runs.py}, \texttt{structural.py}, \texttt{templates\_walks.py}), NIST SP 800-90B diagnostics (\texttt{entropy90b.py}), and the 16-core parallel two-level orchestrator (\texttt{suite.py}).
+  \item \textbf{Cryptographic Failure Demos (\texttt{crypto\_demos/})}: Pure-Python NIST P-256 elliptic-curve arithmetic (\texttt{ecdsa\_nonce\_attack.py}), $\mathrm{GF}(2^{128})$ GCM algebra (\texttt{iv\_reuse\_attack.py}), and MT19937 bit-level untempering (\texttt{mt19937\_state\_attack.py}).
+  \item \textbf{Interfaces \& Reproducible Reporting (\texttt{cli.py}, \texttt{web/}, \texttt{reporting/})}: A Rich CLI, a zero-dependency \texttt{ThreadingHTTPServer} local Web Dashboard with offline HTML/CSS/JS visualizations, and automated vector SVG$\to$PDF / \LaTeX{} table generation.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw=slate!70, rounded corners=4pt, fill=codebg, align=center, inner sep=6pt, minimum height=1.05cm},
+  grp/.style={draw=accent!60, dashed, rounded corners=6pt, inner sep=8pt},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, color=slate!80}
+]
+  % Layer 1: Generators
+  \node[box, minimum width=3.5cm] (trng) {\textbf{3-Stage Jitter TRNG}\\Raw $\to$ Von N. $\to$ SHA-256};
+  \node[box, minimum width=3.9cm, right=0.55cm of trng] (csprng) {\textbf{5 CSPRNGs}\\OS, Hash/HMAC/CTR DRBG, ChaCha20};
+  \node[box, minimum width=3.6cm, right=0.55cm of csprng] (prng) {\textbf{4 Baselines / Controls}\\MT19937, XorShift32, RANDU, Biased};
+
+  % Layer 2: Core Engines
+  \node[box, minimum width=5.7cm, below=0.95cm of trng.south east, anchor=north] (stats) {\textbf{Statistical Engine (\texttt{stats/})}\\All 15 NIST SP 800-22r1a Tests (16-Core)\\NIST SP 800-90B Health \& Min-Entropy};
+  \node[box, minimum width=5.5cm, right=0.8cm of stats] (demos) {\textbf{Cryptographic Attack Lab (\texttt{crypto\_demos/})}\\ECDSA P-256 Nonce Key Recovery\\AES-CTR/GCM Forgery $\cdot$ MT19937 Cloning};
+
+  % Layer 3: Delivery
+  \node[box, minimum width=3.4cm, below=0.95cm of stats.south west, anchor=north west] (cli) {\textbf{Rich CLI}\\\texttt{python3 -m entropylab}};
+  \node[box, minimum width=3.9cm, right=0.6cm of cli] (web) {\textbf{Offline Web UI}\\Stdlib HTTP + Canvas/SVG};
+  \node[box, minimum width=3.9cm, right=0.6cm of web] (rep) {\textbf{Reporting Pipeline}\\JSON/CSV $\to$ Vector PDF \& \LaTeX};
+
+  \draw[arr] (trng.south) -- ++(0,-0.35) -| (stats.north);
+  \draw[arr] (csprng.south) -- ++(0,-0.35) -| (stats.north);
+  \draw[arr] (prng.south) -- ++(0,-0.35) -| (stats.north);
+  \draw[arr] (csprng.south) -- ++(0,-0.35) -| (demos.north);
+  \draw[arr] (prng.south) -- ++(0,-0.35) -| (demos.north);
+
+  \draw[arr] (stats.south) -- ++(0,-0.35) -| (cli.north);
+  \draw[arr] (stats.south) -- ++(0,-0.35) -| (web.north);
+  \draw[arr] (stats.south) -- ++(0,-0.35) -| (rep.north);
+  \draw[arr] (demos.south) -- ++(0,-0.35) -| (cli.north);
+  \draw[arr] (demos.south) -- ++(0,-0.35) -| (web.north);
+  \draw[arr] (demos.south) -- ++(0,-0.35) -| (rep.north);
+\end{tikzpicture}%
+}
+\caption{Layered pure-Python software architecture of \textit{EntropyLab}.}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Pure-Python Algorithmic Optimizations}
+Running all 15 NIST SP 800-22 tests across $1.258 \times 10^9$ bits in pure Python without NumPy or C extensions requires careful algorithmic engineering:
+\begin{enumerate}
+  \item \textbf{CPython Native Big-Int Bitwise Operations}: Frequency (Monobit), Runs ($(x \oplus (x \gg 1)).\texttt{bit\_count()}$), lag-$k$ autocorrelation, and Markov transition counts leverage CPython's C-level integer operations, completing $2^{20}$-bit scans in $\le 1$\,ms.
+  \item \textbf{Bit-Packed $\mathrm{GF}(2)$ Berlekamp--Massey (§2.10)}: Storing connection polynomials $C(D)$, $B(D)$, and the reversed sliding bit history as Python integers evaluates the discrepancy $d_i = \mathrm{popcount}(C \mathbin{\&} \mathrm{hist}) \bmod 2$ in a single integer operation, reducing 2,097 blocks of $M=500$ bits to $\sim 1.0$\,s.
+  \item \textbf{Half-Size Real-Packed Radix-2 FFT + Bluestein Fallback (§2.6)}: Using $n = 2^{20} = 1{,}048{,}576$ bits satisfies every SP 800-22 minimum length requirement while allowing an exact $N/2 = 2^{19}$-point complex radix-2 FFT with cached twiddle factors (and exact Bluestein chirp-$z$ FFT for arbitrary non-power-of-two inputs).
+  \item \textbf{Single-Pass LUT Template and Walk Engines}: All 148 programmatically generated aperiodic 9-bit templates (§2.7) are counted in one $O(n)$ rolling-window pass via a 512-entry lookup table. Similarly, Cumulative Sums (§2.13) and Random Excursions (§2.14--2.15) employ 256-entry byte walk tables that skip bytes safely outside $[-9, +9]$, achieving bit-exact cycle tracking in 35\,ms per megabit.
+  \item \textbf{Multi-Core Parallelism}: \texttt{ProcessPoolExecutor} distributes independent streams across all 16 CPU cores, executing 100 full $2^{20}$-bit streams per generator in under a minute.
+\end{enumerate}
+
+\subsection{Verification Against Standards and Official Test Vectors}
+Before conducting experiments, we validated the entire codebase via an automated 39-test \texttt{unittest} suite (\texttt{tests/}) covering five verification dimensions:
+\begin{itemize}
+  \item \textbf{Special Mathematical Functions}: \texttt{igamc(a, x)} verified to $<10^{-11}$ error against closed-form identities $Q(1,x)=e^{-x}$, $Q(\frac{1}{2},x)=\operatorname{erfc}(\sqrt{x})$, $Q(2,x)=(1+x)e^{-x}$, and $Q(3,x)=(1+x+x^2/2)e^{-x}$.
+  \item \textbf{Official NIST SP 800-22 Rev.~1a Worked Examples}: Table~\ref{tab:validation} confirms agreement to $10^{-6}$ across NIST's published test vectors ($\pi_{100}$, 128-bit Longest Run, 10-bit Serial, and Bluestein/Radix-2/Naive DFT parity to $<10^{-9}$).
+  \item \textbf{Cryptographic Primitive KATs}: Exact byte-for-byte match against the official RFC~8439 §2.3.2 ChaCha20 block vector, MT19937 seed \texttt{5489} reference sequence, \texttt{CTR\_DRBG} AES-CTR vs.\ block-by-block AES-ECB equivalence, and IBM RANDU's hyperplane identity $(X_{k+2}-6X_{k+1}+9X_k)\bmod 2^{31}=0$.
+  \item \textbf{SP 800-90B \& Web API Integration}: Verified health-test rejection on constant/alternating inputs, acceptance on uniform streams, and HTTP 200/400 contracts across all REST API endpoints.
+\end{itemize}
+
+\input{tables/tab_validation}

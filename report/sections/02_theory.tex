@@ -1,0 +1,54 @@
+\section{Theoretical Background}
+\label{sec:theory}
+
+\subsection{True Random Number Generators (TRNGs) and Conditioning}
+A TRNG derives unpredictability from an underlying physical noise source rather than a deterministic recurrence. On general-purpose processors without dedicated external analog hardware, microarchitectural \emph{CPU timing jitter}---arising from cache line contention, out-of-order pipeline scheduling, branch prediction, thermal clock drift, and operating-system interrupts---provides a measurable physical entropy source accessible via high-resolution monotonic counters (such as Linux's TSC-backed \texttt{perf\_counter\_ns()}).
+
+Raw physical noise exhibits two practical defects: \emph{first-order bias} ($P(1) \neq 0.5$) and \emph{serial autocorrelation} ($r_k = \mathrm{Corr}(X_i, X_{i+k}) \neq 0$). Consequently, NIST SP 800-90B~\cite{nist80090b} mandates three safeguards:
+\begin{enumerate}
+  \item \textbf{Continuous Health Tests}: The \emph{Repetition Count Test} (RCT, §4.4.1) flags stuck outputs whenever an identical symbol repeats $C = 1 + \lceil -\log_2(\alpha)/H \rceil$ times consecutively (for $\alpha = 2^{-20}$ and target $H = 4$ bits/byte, $C = 6$). The \emph{Adaptive Proportion Test} (APT, §4.4.2) monitors non-overlapping windows of $W = 512$ symbols to detect severe frequency collapse.
+  \item \textbf{Min-Entropy Assessment}: Unlike Shannon entropy $H_1 = -\sum_i p_i \log_2 p_i$, cryptographic security depends on worst-case guesswork captured by \emph{min-entropy},
+  \begin{equation}
+    H_\infty = -\log_2\!\left(\max_i p_i\right).
+  \end{equation}
+  NIST SP 800-90B estimates $H_\infty$ conservatively using upper confidence bounds ($z_{0.995} \approx 2.5758$) across the Most Common Value (MCV, §6.3.1), Collision (§6.3.2), and Markov (§6.3.3) estimators.
+  \item \textbf{Debiasing vs.\ Cryptographic Conditioning}: Von Neumann debiasing~\cite{vonneumann1951} maps bit pairs $01 \mapsto 0$ and $10 \mapsto 1$ while discarding $00$ and $11$. While it eliminates static bias for i.i.d.\ bits at an average $4\times$ throughput loss, it fails to eliminate serial correlation. Vetted cryptographic conditioners---such as SHA-256 compressing $2\times$ raw input bits (512 bits $\rightarrow$ 256 bits)---concentrate min-entropy and erase both bias and higher-order correlations, provided the raw input genuinely contains sufficient min-entropy.
+\end{enumerate}
+
+\subsection{Cryptographically Secure PRNGs (CSPRNGs)}
+By Yao's theorem~\cite{yao1982}, a deterministic generator $G: \{0,1\}^k \to \{0,1\}^\ell$ is cryptographically indistinguishable from a uniform random source if and only if it passes the \emph{next-bit test}: no probabilistic polynomial-time adversary given $(b_1, \dots, b_i)$ can predict $b_{i+1}$ with advantage non-negligibly above $1/2$. Practical CSPRNGs additionally enforce \emph{backtracking resistance} (forward secrecy: state compromise cannot reveal past outputs) and \emph{prediction resistance} (reseeding with fresh TRNG entropy prevents forecasting future outputs).
+
+NIST SP 800-90A Rev.~1~\cite{nist80090a} standardizes three Deterministic Random Bit Generator (DRBG) constructions, all implemented in EntropyLab:
+\begin{itemize}
+  \item \textbf{\texttt{Hash\_DRBG} (§10.1.1)}: Maintains 440-bit internal values $(V, C)$ derived via \texttt{Hash\_df(SHA-256)}. Each request expands SHA-256 in counter mode (\texttt{Hashgen}) and advances $V \leftarrow (V + \mathrm{SHA256}(\texttt{0x03} \parallel V) + C + \text{reseed\_counter}) \bmod 2^{440}$.
+  \item \textbf{\texttt{HMAC\_DRBG} (§10.1.2)}: Maintains $(K, V) \in \{0,1\}^{256} \times \{0,1\}^{256}$ updated via nested HMAC-SHA-256 calls (\texttt{HMAC\_DRBG\_Update}), generating blocks via $V \leftarrow \mathrm{HMAC}(K, V)$ followed by mandatory post-generation state replacement.
+  \item \textbf{\texttt{CTR\_DRBG} (§10.2.1)}: Uses AES-256 in counter mode with \texttt{Block\_Cipher\_df} derivation and \texttt{CTR\_DRBG\_Update}, overwriting both the 256-bit AES key and 128-bit counter $V$ after every generate request.
+\end{itemize}
+Alongside the NIST DRBGs, modern operating systems (including Linux~5.6+ \texttt{getrandom()} and \texttt{/dev/urandom}) employ ChaCha20-based CSPRNGs~\cite{rfc8439} continuously mixed with hardware \texttt{RDSEED} and interrupt entropy.
+
+\subsection{Non-Cryptographic PRNGs and the Indistinguishability Gap}
+Non-cryptographic PRNGs achieve high simulation speed through linear recurrences:
+\begin{itemize}
+  \item \textbf{IBM RANDU}: $X_{n+1} = 65539\,X_n \bmod 2^{31}$. Because $65539 = 2^{16} + 3$, consecutive triples satisfy the notorious hyperplane relation $X_{k+2} - 6X_{k+1} + 9X_k \equiv 0 \pmod{2^{31}}$~\cite{marsaglia1968}, confining all 3D points to just 15 parallel planes while power-of-two moduli render low-order bits strictly periodic.
+  \item \textbf{XorShift32}~\cite{marsaglia2003}: Applies three bit-shift XOR operations ($x \oplus (x \ll 13)$, $x \oplus (x \gg 17)$, $x \oplus (x \ll 5)$) over $\mathrm{GF}(2)^{32}$. Its 32-bit linear state yields low $\mathrm{GF}(2)$ rank and linear complexity detectable by NIST tests.
+  \item \textbf{Mersenne Twister (MT19937)}~\cite{matsumoto1998}: A 624-word (19,968-bit) twisted generalized feedback shift register with period $2^{19937}-1$ and 623-dimensional equidistribution. Although it excels on statistical tests, its four-step output tempering transform is completely bijective; observing 624 consecutive 32-bit outputs deterministically reconstructs the entire internal state and predicts every subsequent output.
+\end{itemize}
+
+\subsection{NIST SP 800-22 Rev.~1a Statistical Framework and Known Errata}
+NIST SP 800-22 Rev.~1a~\cite{nist80022} tests the null hypothesis $H_0$ that a binary sequence $\varepsilon = (\varepsilon_1, \dots, \varepsilon_n)$ was produced by an ideal uniform i.i.d.\ source. Each of its 15 tests computes a test statistic and an upper-tail $P$-value (via $\operatorname{erfc}$, the normal CDF $\Phi$, or the regularized upper incomplete gamma function $Q(a, x) = \operatorname{igamc}(a, x)$). A sequence passes a single test at significance level $\alpha = 0.01$ if $P \ge \alpha$.
+
+Crucially, evaluating a single bitstream is statistically unreliable because even a perfect TRNG fails any test with probability $\alpha = 1\%$. NIST SP 800-22 §4.2 therefore specifies a \textbf{two-level evaluation} over $m$ independent sequences (with $m \ge 55$, standard $m = 100$, $n \ge 10^6$):
+\begin{enumerate}
+  \item \textbf{Proportion of Passing Sequences (§4.2.1)}: The observed pass fraction $\hat{p} = \#\{P_i \ge \alpha\}/m$ must satisfy
+  \begin{equation}
+    \hat{p} \ge (1 - \alpha) - 3\sqrt{\frac{\alpha(1-\alpha)}{m}}.
+  \end{equation}
+  For $m = 100, \alpha = 0.01$, this threshold is $\hat{p}_{\min} = 0.96015$ (at least 96 of 100 sequences). For Random Excursions and its Variant, where only sequences reaching $J \ge 500$ zero-crossing cycles are applicable ($m_{\text{app}} < m$), $\hat{p}_{\min}$ must be computed using $m_{\text{app}}$ rather than $m$.
+  \item \textbf{Uniformity of $P$-values (§4.2.2)}: Under $H_0$, $P$-values follow $\mathrm{Uniform}(0,1)$. Partitioning $[0,1)$ into 10 equal decile bins with counts $F_1, \dots, F_{10}$, the goodness-of-fit statistic is
+  \begin{equation}
+    \chi^2 = \sum_{j=1}^{10} \frac{(F_j - m/10)^2}{m/10}, \qquad P_T = \operatorname{igamc}\!\left(\frac{9}{2},\, \frac{\chi^2}{2}\right),
+  \end{equation}
+  passing uniformity iff $P_T \ge 0.0001$.
+\end{enumerate}
+
+Two well-documented SP 800-22 errata are explicitly addressed in our implementation: (i)~in the Overlapping Template Matching test (§2.8), the original asymptotic P\'olya--Aeppli probabilities introduce systematic bias at $M=1032, m=9$, so we adopt the exact finite-block Hamano--Kaneko probabilities~\cite{hamano2007} adopted in NIST STS~2.1.2 (while retaining P\'olya--Aeppli for §2.8.4 worked-example verification); and (ii)~in the Spectral DFT test (§2.6), we follow Rev.~1a's corrected variance denominator $\sqrt{n \cdot 0.95 \cdot 0.05 / 4}$~\cite{kim2004,pareschi2012}.

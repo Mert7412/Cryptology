@@ -1,0 +1,26 @@
+\begin{table}[htbp]
+\centering
+\caption{NIST SP 800-22 Rev.~1a Pass Proportions (\%) across $m=100$ Streams of $n=2^{20}$ Bits ($\alpha=0.01$). Bold entries pass both proportion (§4.2.1) and $P_T$ uniformity (§4.2.2); $^u$ denotes uniformity failure.}
+\label{tab:nist_matrix}
+\scriptsize
+\setlength{\tabcolsep}{2.3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrrrrrrrrrrrr@{}}
+\toprule
+\textbf{Generator} & \rotatebox{65}{\textbf{Monobit}} & \rotatebox{65}{\textbf{BlockFreq}} & \rotatebox{65}{\textbf{Runs}} & \rotatebox{65}{\textbf{LongRun}} & \rotatebox{65}{\textbf{MatRank}} & \rotatebox{65}{\textbf{DFT/Spec}} & \rotatebox{65}{\textbf{NonOvlp}} & \rotatebox{65}{\textbf{Overlap}} & \rotatebox{65}{\textbf{Maurer}} & \rotatebox{65}{\textbf{LinComp}} & \rotatebox{65}{\textbf{Serial}} & \rotatebox{65}{\textbf{ApEn}} & \rotatebox{65}{\textbf{Cusum}} & \rotatebox{65}{\textbf{RandExc}} & \rotatebox{65}{\textbf{ExcVar}} \\
+\midrule
+Jitter TRNG (Raw) & 0 & 0 & 0 & 0 & 73 & 0 & 0 & 0 & 0 & \textbf{98} & 0 & 0 & 0 & -- & -- \\
+Jitter TRNG (Von Neumann) & 0 & 7 & 0 & 0 & \textbf{98} & 36 & 5 & 0 & 0 & \textbf{100} & 4 & 0 & 0 & -- & -- \\
+Jitter TRNG (SHA-256) & \textbf{100} & \textbf{100} & \textbf{100} & \textbf{99} & \textbf{98} & \textbf{100} & \textbf{99} & \textbf{100} & \textbf{99} & \textbf{98} & \textbf{100} & \textbf{100} & \textbf{100} & \textbf{99} & \textbf{98} \\
+OS CSPRNG (urandom) & \textbf{99} & \textbf{99} & \textbf{100} & \textbf{100} & \textbf{98} & \textbf{99} & \textbf{99} & \textbf{99} & \textbf{99} & \textbf{99} & \textbf{98} & \textbf{99} & \textbf{98} & \textbf{99} & \textbf{99} \\
+Hash\_DRBG (SHA-256) & \textbf{98} & \textbf{100} & \textbf{98} & \textbf{100} & \textbf{98} & \textbf{100} & \textbf{99} & \textbf{100} & \textbf{99} & \textbf{100} & \textbf{99} & \textbf{98} & \textbf{96} & \textbf{99} & \textbf{100} \\
+HMAC\_DRBG (SHA-256) & \textbf{100} & \textbf{99} & \textbf{99} & \textbf{97} & \textbf{96} & \textbf{99} & \textbf{99} & \textbf{100} & \textbf{100} & \textbf{99} & \textbf{98} & \textbf{99} & \textbf{100} & \textbf{100} & \textbf{99} \\
+CTR\_DRBG (AES-256) & \textbf{100} & \textbf{99} & \textbf{100} & \textbf{100} & \textbf{100} & \textbf{98} & \textbf{99} & \textbf{100} & \textbf{100} & \textbf{99} & \textbf{100} & \textbf{98} & \textbf{99} & \textbf{99} & \textbf{99} \\
+ChaCha20 CSPRNG & \textbf{100} & \textbf{99} & \textbf{96} & \textbf{100} & \textbf{100} & \textbf{99} & \textbf{99} & \textbf{99} & \textbf{98} & \textbf{98} & \textbf{100} & \textbf{100} & \textbf{100} & \textbf{99} & \textbf{99} \\
+Mersenne Twister & \textbf{100} & \textbf{100} & \textbf{99} & \textbf{99} & \textbf{99} & \textbf{98} & \textbf{99} & \textbf{100} & \textbf{98} & \textbf{96} & \textbf{100} & \textbf{100} & \textbf{100} & \textbf{99} & \textbf{99} \\
+XorShift32 & \textbf{96} & \textbf{99} & \textbf{98} & \textbf{100} & 0 & \textbf{96} & \textbf{99} & \textbf{100} & \textbf{100} & \textbf{100} & \textbf{98} & \textbf{99} & \textbf{96} & \textbf{99} & \textbf{99} \\
+IBM RANDU (LCG) & 50 & 9 & 50 & 2 & \textbf{97} & 0 & 41 & 0 & 0 & \textbf{100} & 75 & 0 & 50 & \textbf{99} & \textbf{100} \\
+Biased Control (p=0.51) & 0 & 24 & 0 & 82 & \textbf{99} & \textbf{99} & 80 & 8 & \textbf{98} & \textbf{100} & 84 & 0 & 0 & -- & -- \\
+\bottomrule
+\end{tabular}}
+\end{table}

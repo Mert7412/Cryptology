@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EntropyLab — SWE-409 Random Number Generation &amp; Randomness Testing</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-dot" aria-hidden="true"></div>
+      <div>
+        <h1>EntropyLab</h1>
+        <p class="subtitle">SWE-409 Introduction to Cryptology (Topic 14) &middot; Group 9: Mert Çelebi &amp; Murat Ali Alkan</p>
+      </div>
+    </div>
+    <button id="themeToggle" class="btn btn-ghost" type="button" aria-label="Toggle color theme">Toggle Theme</button>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+    <button class="tab active" role="tab" aria-selected="true" data-tab="overview">Experiment Matrix</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="live">Live NIST &amp; Entropy Lab</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="jitter">TRNG Conditioning Lab</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="demos">Cryptographic Attacks</button>
+  </nav>
+
+  <main class="container">
+    <!-- Tab 1: Full Experiment Matrix -->
+    <section id="tab-overview" class="panel active" role="tabpanel">
+      <div class="panel-header">
+        <div>
+          <h2>Full Experimental Study Results</h2>
+          <p id="expMeta" class="muted">Loading saved experimental dataset...</p>
+        </div>
+        <button id="downloadJsonBtn" class="btn btn-secondary" type="button" disabled>Export JSON</button>
+      </div>
+
+      <div id="expEmpty" class="callout hidden">
+        No saved experiment found yet. Run <code>python3 -m entropylab experiment</code> to populate the full 12-generator NIST SP 800-22 matrix, or explore live tests in the other tabs.
+      </div>
+
+      <div id="expContent" class="hidden">
+        <div class="kpi-grid" id="expKpis"></div>
+
+        <article class="card">
+          <h3>NIST SP 800-22 Rev. 1a Two-Level Heatmap (Pass Proportion &amp; P<sub>T</sub> Uniformity)</h3>
+          <p class="muted small">Green passes both §4.2.1 pass proportion and §4.2.2 uniformity (P<sub>T</sub> &ge; 0.0001). Suffix <code>u</code> marks a uniformity failure.</p>
+          <div class="table-wrap" id="heatmapWrap"></div>
+        </article>
+
+        <article class="card">
+          <h3>Generator Throughput &amp; NIST SP 800-90B Summary</h3>
+          <div class="table-wrap" id="summaryTableWrap"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Tab 2: Live Generator & NIST Lab -->
+    <section id="tab-live" class="panel" role="tabpanel">
+      <div class="panel-header">
+        <div>
+          <h2>Interactive NIST SP 800-22 &amp; SP 800-90B Analyzer</h2>
+          <p class="muted">Evaluate any of the 12 generators or custom hex/binary bitstreams live in pure Python.</p>
+        </div>
+      </div>
+
+      <form id="liveForm" class="card controls-grid">
+        <label class="field">
+          <span>Input Source</span>
+          <select id="inputMode">
+            <option value="generator">Built-in Generator</option>
+            <option value="bitstring">Custom Bitstring (0/1)</option>
+            <option value="hex">Custom Hex String</option>
+          </select>
+        </label>
+
+        <label class="field" id="genSelectWrap">
+          <span>Generator</span>
+          <select id="generatorSelect"></select>
+        </label>
+
+        <label class="field" id="bitsSelectWrap">
+          <span>Sequence Length (bits)</span>
+          <select id="bitsSelect">
+            <option value="16384">16,384 (2 KiB — Fast)</option>
+            <option value="65536" selected>65,536 (8 KiB — Balanced)</option>
+            <option value="131072">131,072 (16 KiB)</option>
+            <option value="1048576">1,048,576 (128 KiB — All 15 Tests)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Significance (&alpha;)</span>
+          <input id="alphaInput" type="number" step="0.005" min="0.001" max="0.1" value="0.01">
+        </label>
+
+        <label class="field full hidden" id="customInputWrap">
+          <span id="customInputLabel">Bitstring / Hex Input</span>
+          <textarea id="customInput" rows="3" placeholder="Paste 0/1 bits or hexadecimal bytes..."></textarea>
+        </label>
+
+        <div class="actions">
+          <button id="runLiveBtn" class="btn btn-primary" type="submit">Run All 15 NIST Tests</button>
+          <span id="liveStatus" class="muted small"></span>
+        </div>
+      </form>
+
+      <div id="liveResults" class="hidden">
+        <div class="kpi-grid" id="liveKpis"></div>
+
+        <div class="two-col">
+          <article class="card">
+            <h3>64&times;64 Bitstream Noise Map</h3>
+            <canvas id="bitmapCanvas" width="256" height="256"></canvas>
+          </article>
+
+          <article class="card">
+            <h3>Lag-32 Bit Autocorrelation &amp; SP 800-90B Health</h3>
+            <div id="autocorrSvg"></div>
+            <div id="healthBadges" class="badge-row"></div>
+          </article>
+        </div>
+
+        <article class="card">
+          <h3>NIST SP 800-22 Rev. 1a Test Breakdown</h3>
+          <div class="table-wrap" id="liveNistTable"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Tab 3: TRNG Conditioning Lab -->
+    <section id="tab-jitter" class="panel" role="tabpanel">
+      <div class="panel-header">
+        <div>
+          <h2>3-Stage CPU Timing Jitter TRNG Lab</h2>
+          <p class="muted">Compare physical nanosecond clock jitter before and after Von Neumann debiasing and SHA-256 conditioning.</p>
+        </div>
+        <button id="runJitterBtn" class="btn btn-primary" type="button">Capture Live CPU Jitter</button>
+      </div>
+      <p id="jitterStatus" class="muted small"></p>
+
+      <div id="jitterResults" class="hidden">
+        <article class="card">
+          <h3>Measured Nanosecond Timing Delta Distribution (perf_counter_ns)</h3>
+          <div id="deltaHistSvg"></div>
+          <p id="deltaSummary" class="muted small"></p>
+        </article>
+        <div class="three-col" id="jitterCards"></div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Cryptographic Failure Demos -->
+    <section id="tab-demos" class="panel" role="tabpanel">
+      <div class="panel-header">
+        <div>
+          <h2>Cryptographic Key, Nonce, and IV Failure Demonstrations</h2>
+          <p class="muted">Execute live mathematical attacks proving how weak randomness destroys ECDSA, AES-CTR/GCM, and key generation.</p>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary" type="button" data-demo="all">Run All 3 Attacks</button>
+          <button class="btn btn-secondary" type="button" data-demo="ecdsa_nonce_attack">ECDSA P-256</button>
+          <button class="btn btn-secondary" type="button" data-demo="iv_reuse_attack">AES-CTR / GCM</button>
+          <button class="btn btn-secondary" type="button" data-demo="mt19937_state_attack">MT19937 Clone</button>
+        </div>
+      </div>
+      <p id="demoStatus" class="muted small"></p>
+      <div id="demoContainer" class="stack"></div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

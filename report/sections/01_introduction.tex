@@ -1,0 +1,23 @@
+\section{Introduction}
+\label{sec:intro}
+
+Modern cryptographic protocols assume that secret keys, ephemeral signing nonces, salts, and initialization vectors (IVs) are drawn uniformly and unpredictably from sufficiently large key spaces. Even mathematically sound primitives---such as AES-256, SHA-256, ChaCha20, or ECDSA over NIST P-256---lose confidentiality, authenticity, or long-term signing key secrecy immediately when their underlying random bit generator (RBG) is biased, repetitive, or predictable. Historically, flaws in random number generation have caused some of the most consequential real-world cryptographic compromises, including private-key extraction from repeated ECDSA nonces, weak RSA moduli generated on low-entropy embedded devices, and forged authenticated ciphertexts under repeated AES-GCM nonces~\cite{joux2006,rfc6979}.
+
+Random number generators used in computing fall along a strict architectural spectrum:
+\begin{enumerate}
+  \item \textbf{True Random Number Generators (TRNGs)} harvest physical nondeterminism (such as thermal resistor noise, ring-oscillator phase jitter, or CPU instruction-execution timing jitter). Raw physical outputs are almost never directly uniform; they require continuous health monitoring and cryptographic conditioning~\cite{nist80090b}.
+  \item \textbf{Cryptographically Secure Pseudo-Random Number Generators (CSPRNGs / DRBGs)} stretch a high-entropy physical seed into arbitrary-length bitstreams using one-way cryptographic primitives (hash functions, HMAC, block ciphers, or stream ciphers) so that no polynomial-time adversary can distinguish their output from uniform random bits or predict future/past outputs~\cite{yao1982,nist80090a}.
+  \item \textbf{Non-Cryptographic PRNGs} (such as Mersenne Twister, XorShift, and Linear Congruential Generators) optimize throughput and Monte Carlo equidistribution rather than adversarial unpredictability~\cite{matsumoto1998,marsaglia2003,marsaglia1968}.
+\end{enumerate}
+
+To evaluate random bitstreams empirically, the National Institute of Standards and Technology standardized the \textbf{NIST SP 800-22 Rev.~1a} statistical test suite~\cite{nist80022} alongside the \textbf{NIST SP 800-90B} entropy-source health and min-entropy assessment framework~\cite{nist80090b}. However, a frequent misconception in applied cryptography is equating a high score on statistical randomness suites with cryptographic security.
+
+\subsection{Project Objectives and Contributions}
+To investigate both statistical evaluation and cryptographic security end-to-end, we designed and implemented \textbf{EntropyLab}, a self-contained, 100\% pure-Python software suite, and carried out a five-protocol experimental study. Our concrete contributions are:
+\begin{itemize}
+  \item \textbf{Complete Pure-Python Generator Bench}: Twelve original implementations spanning a three-stage CPU timing-jitter TRNG pipeline, all three NIST SP 800-90A Rev.~1 DRBGs (\texttt{Hash\_DRBG}, \texttt{HMAC\_DRBG}, \texttt{CTR\_DRBG}), RFC~8439 \texttt{ChaCha20}, the OS CSPRNG, MT19937, XorShift32, IBM RANDU, and a calibrated $p=0.51$ biased control.
+  \item \textbf{From-Scratch NIST SP 800-22 Rev.~1a and SP 800-90B Engine}: All 15 NIST SP 800-22 tests (188 sub-tests) implemented directly from the mathematical specification, validated against NIST's published worked examples to $<10^{-5}$ precision, and coupled with SP 800-90B continuous health tests (RCT/APT) and min-entropy estimators.
+  \item \textbf{Large-Scale Two-Level Empirical Study}: Full evaluation of $m=100$ independent streams of $n=2^{20}$ bits per generator (\textbf{1.258 billion bits total}) reporting both NIST §4.2.1 passing proportions and §4.2.2 $P_T$ P-value uniformity, alongside throughput and conditioning ablation measurements.
+  \item \textbf{Live Cryptographic Failure Demonstrations}: Executable attacks proving exact private-key extraction on NIST P-256 ECDSA (nonce reuse and RANDU nonces), plaintext recovery and verified $\mathrm{GF}(2^{128})$ GHASH tag forgery on AES-256-CTR/GCM, and 100\% key/IV prediction against MT19937 despite its passing NIST SP 800-22 profile.
+  \item \textbf{Dual User Interfaces}: A scriptable Rich CLI and an offline interactive local Web Dashboard allowing live testing of built-in generators or custom user bitstreams.
+\end{itemize}
